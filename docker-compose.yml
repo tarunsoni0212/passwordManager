@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lockr-postgres
+    environment:
+      POSTGRES_DB: lockr
+      POSTGRES_USER: lockr
+      POSTGRES_PASSWORD: lockr
+    ports:
+      - "5432:5432"
+    volumes:
+      - lockr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lockr"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lockr-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/lockr
+      DB_USER: lockr
+      DB_PASS: lockr
+      JWT_SECRET: change-this-to-a-long-random-secret-at-least-256-bits-for-production
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: lockr-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  lockr_pgdata:
